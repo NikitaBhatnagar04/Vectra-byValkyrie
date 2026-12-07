@@ -1,0 +1,6 @@
+{
+  "name": "VECTRA",
+  "description": "Vehicle Evaluation, Coordination, Tracking & Recovery Analytics — ageing inventory risk prediction, diagnostic verification, cross-store discovery, and deterministic recovery orchestration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

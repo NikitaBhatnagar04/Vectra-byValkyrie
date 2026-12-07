@@ -1,0 +1,483 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id              String           @id
+  name            String
+  region          String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  rolePermissions RolePermission[]
+  users           User[]
+  stores          Store[]
+  vehicles        Vehicle[]
+  parts           PartInventory[]
+  recoveryCases   RecoveryCase[]
+  approvals       ManagerApproval[]
+  documents       EvidenceDocument[]
+  auditLogs       AuditLog[]
+  reports         ReportMetadata[]
+}
+
+model RolePermission {
+  id             String       @id @default(cuid())
+  organizationId String
+  role           String       // "MANAGER" | "EMPLOYEE"
+  permissionKey  String
+  description    String
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, role, permissionKey])
+  @@index([organizationId, role])
+}
+
+model User {
+  id               String                @id
+  organizationId   String
+  name             String
+  email            String                @unique
+  role             String                // "MANAGER" | "EMPLOYEE"
+  passwordHash     String?
+  inviteTokenHash  String?
+  inviteExpiresAt  DateTime?
+  status           String                @default("Active") // "Active" | "Deactivated"
+  phone            String?
+  jobTitle         String?
+  isSyntheticDemo  Boolean               @default(false)
+  lastLoginAt      DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  storeAssignments UserStoreAssignment[]
+  sessions         Session[]
+  assignedVehicles Vehicle[]             @relation("AssignedEmployee")
+  assignedTasks    RecoveryTask[]        @relation("TaskAssignee")
+  createdCases     RecoveryCase[]        @relation("CaseCreator")
+  reviews          ManagerApproval[]     @relation("CaseReviewer")
+  reports          ReportMetadata[]      @relation("ReportAuthor")
+
+  @@index([organizationId, role])
+  @@index([status])
+}
+
+model Store {
+  id                    String                @id
+  organizationId        String
+  name                  String
+  city                  String
+  address               String?
+  phone                 String?
+  email                 String?
+  managerName           String?
+  status                String                @default("Active") // "Active" | "Inactive"
+  lat                   Float?
+  lng                   Float?
+  timezone              String?
+  openingHours          Json?
+  evDemandIndex         Int                   @default(70)
+  suvDemandIndex        Int                   @default(70)
+  sedanDemandIndex      Int                   @default(70)
+  serviceBayUtilization Int                   @default(65)
+  partsInStock          String[]              @default([])
+  avgTurnDays           Int                   @default(45)
+  activeAgedUnits       Int                   @default(0)
+  isSyntheticDemo       Boolean               @default(false)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  organization          Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userAssignments       UserStoreAssignment[]
+  vehicles              Vehicle[]             @relation("StoreVehicles")
+  parts                 PartInventory[]
+  originatingCases      RecoveryCase[]        @relation("OriginatingStore")
+  destinationTransfers  DealershipTransfer[]  @relation("DestinationStore")
+  outgoingTransfers     DealershipTransfer[]  @relation("SourceStore")
+  documents             EvidenceDocument[]
+
+  @@index([organizationId, status])
+}
+
+model UserStoreAssignment {
+  id         String   @id @default(cuid())
+  userId     String
+  storeId    String
+  assignedAt DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storeId])
+  @@index([storeId])
+}
+
+model Session {
+  id             String    @id @default(cuid())
+  tokenHash      String    @unique
+  userId         String
+  organizationId String
+  role           String
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Vehicle {
+  id                    String               @id
+  organizationId        String
+  vin                   String               @unique
+  registrationNumber    String?              @unique
+  make                  String?
+  modelName             String
+  variant               String?
+  trim                  String
+  year                  Int
+  powertrain            String               // "EV" | "Hybrid" | "ICE"
+  vehicleCategory       String?              // "SUV" | "Sedan" | "Hatchback" | "EV Crossover" | "MPV"
+  storeId               String
+  selectedDestinationId String?
+  assignedEmployeeId    String?
+  acquisitionDate       String?
+  inventoryDate         String?
+  acquisitionCost       Float?
+  vehicleCondition      String?
+  operationalStatus     String               @default("Available")
+  daysInInventory       Int
+  riskTier              String               // "Critical" | "At Risk" | "Nominal"
+  predictedMedianDays   Int
+  confidenceLow         Int
+  confidenceHigh        Int
+  dailyHoldingCost      Float
+  listPrice             Float
+  marketBenchmarkPrice  Float
+  anomalyScore          Float
+  imageUrl              String?
+  approvalStatus        String               @default("Pending Approval")
+  rejectionReason       String?
+  eventsJson            Json                 @default("[]")
+  isSyntheticDemo       Boolean              @default(false)
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  organization          Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  store                 Store                @relation("StoreVehicles", fields: [storeId], references: [id], onDelete: Restrict)
+  assignedEmployee      User?                @relation("AssignedEmployee", fields: [assignedEmployeeId], references: [id], onDelete: SetNull)
+  diagnosis             VehicleDiagnosis?
+  blockers              ShapBlocker[]
+  strategies            RecoveryStrategy[]
+  transfers             DealershipTransfer[]
+  documents             EvidenceDocument[]
+  tasks                 RecoveryTask[]
+  recoveryCases         RecoveryCase[]
+  financialCalculations FinancialCalculation[]
+  approvals             ManagerApproval[]
+
+  @@index([organizationId, storeId])
+  @@index([riskTier, approvalStatus])
+}
+
+model VehicleDiagnosis {
+  id                String   @id @default(cuid())
+  vehicleId         String   @unique
+  reportId          String
+  extractedAt       String
+  reportAgeDays     Int
+  freshness         String   // "Fresh" | "Stale" | "Missing"
+  completenessScore Int
+  consistencyCheck  String   // "Passed" | "Mismatch"
+  batterySoH        Float?
+  batteryChemistry  String?
+  thermalHealth     String?
+  odometerAtReport  Int
+  currentOdometer   Int
+  anomalyFlag       Boolean  @default(false)
+  anomalyReason     String?
+  ocrConfidence     Float
+  updatedAt         DateTime @updatedAt
+
+  vehicle           Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+}
+
+model ShapBlocker {
+  id         String   @id
+  vehicleId  String
+  factor     String
+  category   String
+  impactDays Float
+  ruleCode   String
+  evidence   String
+  severity   String
+  createdAt  DateTime @default(now())
+
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId])
+}
+
+model RecoveryStrategy {
+  id                  String  @id @default(cuid())
+  vehicleId           String
+  key                 String  // "hold" | "reprice" | "repair" | "transfer" | "repair_transfer" | "wholesale"
+  label               String
+  expectedProceeds    Float
+  estimatedDays       Int
+  repairCost          Float
+  transferCost        Float
+  actionCost          Float
+  usesRepair          Boolean
+  usesTransfer        Boolean
+  feasible            Boolean @default(true)
+  infeasibilityReason String?
+  notes               String
+
+  vehicle             Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@unique([vehicleId, key])
+}
+
+model DealershipTransfer {
+  id                 String   @id @default(cuid())
+  vehicleId          String
+  fromStoreId        String
+  toStoreId          String
+  segmentDemandIndex Int
+  expectedDaysAtStore Int
+  transferCost       Float
+  transitDays        Int
+  hasRequiredPart    Boolean  @default(false)
+  partName           String?
+  partEtaDays        Int?
+  compositeScore     Int
+  feasible           Boolean  @default(true)
+  rationale          String
+  status             String   @default("Candidate") // "Candidate" | "Selected" | "In Transit" | "Completed"
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  vehicle            Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  fromStore          Store    @relation("SourceStore", fields: [fromStoreId], references: [id], onDelete: Cascade)
+  toStore            Store    @relation("DestinationStore", fields: [toStoreId], references: [id], onDelete: Cascade)
+
+  @@unique([vehicleId, toStoreId])
+  @@index([toStoreId])
+}
+
+model EvidenceDocument {
+  id             String        @id
+  organizationId String
+  storeId        String
+  vehicleId      String
+  recoveryCaseId String?
+  originalName   String
+  storageName    String
+  filePath       String
+  mimeType       String
+  sizeBytes      Int
+  category       String
+  isImage        Boolean       @default(false)
+  uploadedBy     String
+  uploadedAt     DateTime      @default(now())
+
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  store          Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  vehicle        Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  recoveryCase   RecoveryCase? @relation(fields: [recoveryCaseId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId])
+  @@index([storeId])
+}
+
+model RecoveryCase {
+  id                         String                @id
+  organizationId             String
+  vehicleId                  String
+  vehicleModelName           String
+  originatingStoreId         String
+  originatingStoreName       String
+  createdByUserId            String?
+  createdByName              String
+  status                     String
+  problemCategory            String
+  description                String
+  interventionReason         String
+  observations               String
+  evidenceDocIds             String[]              @default([])
+  inspectionJson             Json?
+  selectedStrategyKey        String?
+  selectedDestinationStoreId String?
+  selectedPartsSourceId      String?
+  partsPlanNote              String?
+  estimatedCost              Float?
+  estimatedTimelineDays      Int?
+  strategyRationale          String?
+  executionUpdatesJson       Json                  @default("[]")
+  statusHistoryJson          Json                  @default("[]")
+  finalOutcomeJson           Json?
+  isSyntheticDemo            Boolean               @default(false)
+  createdAt                  DateTime              @default(now())
+  updatedAt                  DateTime              @updatedAt
+
+  organization               Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  vehicle                    Vehicle               @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  originatingStore           Store                 @relation("OriginatingStore", fields: [originatingStoreId], references: [id], onDelete: Restrict)
+  createdByUser              User?                 @relation("CaseCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  documents                  EvidenceDocument[]
+  financialCalculation       FinancialCalculation?
+  approvals                  ManagerApproval[]
+  tasks                      RecoveryTask[]
+
+  @@index([organizationId, originatingStoreId])
+  @@index([vehicleId])
+  @@index([status])
+}
+
+model FinancialCalculation {
+  id                 String        @id @default(cuid())
+  vehicleId          String
+  recoveryCaseId     String?       @unique
+  recommendedKey     String
+  recommendedLabel   String
+  selectedKey        String
+  selectedLabel      String
+  expectedProceeds   Float
+  holdingCost        Float
+  actionCost         Float
+  netRecovery        Float
+  benefitVsDoNothing Float
+  estimatedDays      Int
+  computedAt         DateTime      @default(now())
+
+  vehicle            Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  recoveryCase       RecoveryCase? @relation(fields: [recoveryCaseId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId])
+}
+
+model ManagerApproval {
+  id             String        @id @default(cuid())
+  organizationId String
+  vehicleId      String
+  recoveryCaseId String?
+  reviewerId     String
+  reviewerName   String
+  decision       String        // "Under Manager Review" | "Approved" | "Rejected" | "Revision Requested"
+  reason         String?
+  reviewedAt     DateTime      @default(now())
+
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  vehicle        Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  recoveryCase   RecoveryCase? @relation(fields: [recoveryCaseId], references: [id], onDelete: SetNull)
+  reviewer       User          @relation("CaseReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([vehicleId])
+  @@index([recoveryCaseId])
+}
+
+model RecoveryTask {
+  id                 String        @id
+  vehicleId          String
+  recoveryCaseId     String?
+  title              String
+  owner              String
+  assignedEmployeeId String?
+  store              String
+  status             String        @default("Pending") // "Pending" | "In Progress" | "Completed"
+  dueDay             Int
+  completionNotes    String?
+  evidenceDocId      String?
+  completedAt        DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  vehicle            Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  recoveryCase       RecoveryCase? @relation(fields: [recoveryCaseId], references: [id], onDelete: SetNull)
+  assignedEmployee   User?         @relation("TaskAssignee", fields: [assignedEmployeeId], references: [id], onDelete: SetNull)
+
+  @@index([vehicleId])
+  @@index([status])
+}
+
+model PartInventory {
+  id                   String       @id
+  organizationId       String
+  storeId              String       // Branch ID (e.g. STORE-A) or SUPPLIER-DEMO
+  storeRefId           String?      // FK to Store for real branch stock, null for catalog
+  storeName            String
+  partCode             String
+  partName             String
+  category             String
+  compatibleCategories String[]     @default([])
+  quantity             Int
+  unitPrice            Float
+  leadTimeDays         Int
+  availability         String       // "In Stock" | "Low Stock" | "Out of Stock" | "Delayed"
+  sourceType           String       // "Store Stock" | "Demo Supplier Catalog"
+  supplierNote         String?
+  isSyntheticDemo      Boolean      @default(false)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  store                Store?       @relation(fields: [storeRefId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, storeId, partCode])
+  @@index([storeId])
+}
+
+model AuditLog {
+  id                  String       @id
+  timestamp           DateTime     @default(now())
+  organizationId      String
+  userId              String
+  userName            String
+  userRole            String
+  action              String
+  category            String
+  affectedRecordId    String
+  affectedRecordLabel String
+  storeId             String?
+  storeName           String?
+  previousValue       String?
+  newValue            String?
+  details             String?
+
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, timestamp])
+  @@index([category])
+  @@index([storeId])
+}
+
+model ReportMetadata {
+  id                       String       @id
+  organizationId           String
+  generatedByUserId        String
+  generatedByName          String
+  format                   String       // "JSON" | "CSV" | "PDF"
+  storeScope               String
+  dateFrom                 String?
+  dateTo                   String?
+  vehicleCount             Int
+  totalExpectedNetRecovery Float
+  totalPotentialUplift     Float
+  createdAt                DateTime     @default(now())
+
+  organization             Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  generatedBy              User         @relation("ReportAuthor", fields: [generatedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt])
+}
