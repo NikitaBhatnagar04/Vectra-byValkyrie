@@ -24,6 +24,25 @@ Dealerships face:
 
 Traditional inventory systems show what is ageing. VECTRA focuses on what should happen next.
 
+📊 Project Presentation
+
+Our complete project presentation covering the problem statement, proposed solution, key features, architecture and implementation.
+
+"View Project Presentation (PPT)" (https://drive.google.com/file/d/1JZ9NWsjSwm-lxb4QYvNCMqBDQWpdRZFp/view?usp=drivesdk)
+
+🎥 Product Demonstrations
+
+Explore both sides of the Vectra platform through our video walkthroughs.
+
+Dashboard| Demonstration
+Employee Dashboard| "Watch Employee Dashboard Demo" (https://youtu.be/xHgAP2AE1JY)
+Manager Dashboard| "Watch Manager Dashboard Demo" (https://youtu.be/u51-cElLhT4)
+
+---
+
+Built with curiosity, collaboration and a shared vision by Team Valkyrie.
+
+
 ## Our Solution
 
 VECTRA transforms inventory monitoring into an intelligent recovery workflow.
