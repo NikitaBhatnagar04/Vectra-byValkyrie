@@ -36,8 +36,9 @@ Explore both sides of the Vectra platform through our video walkthroughs.
 
 Dual Dashboard Demonstration:-
 
-Employee Dashboard|https://youtu.be/xHgAP2AE1JY
-Manager Dashboard|https://youtu.be/u51-cElLhT4
+Employee Dashboard :- https://youtu.be/xHgAP2AE1JY
+
+Manager Dashboard :- https://youtu.be/u51-cElLhT4
 
 ---
 
